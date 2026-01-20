@@ -1,0 +1,37 @@
+name: Self-Hosted Runner Exploitation Demo
+
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Ref to checkout'
+        required: true
+
+permissions:
+  contents: write
+  actions: write
+  packages: write
+
+jobs:
+  self-hosted-build:
+    # VULN: Self-hosted runner on untrusted trigger (runner detector - HIGH severity)
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      # VULN: Unsafe checkout (pwnrequest detector)
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.event.inputs.ref }}
+
+      # VULN: Expression injection (injection detector)
+      - name: Build project
+        run: |
+          echo "Building PR: ${{ github.event.pull_request.title }}"
+          npm ci
+          npm run build
+
+      - name: Deploy
+        run: |
+          echo "Deploying..."
